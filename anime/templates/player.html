@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Watch - AnimeStream</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000;
+            overflow-x: hidden;
+        }
+        
+        /* Main Player Container */
+        .player-wrapper {
+            position: relative;
+            width: 100%;
+            background: #000;
+            transition: all 0.3s ease;
+        }
+        
+        .player-wrapper.minimized {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 400px;
+            height: 225px;
+            z-index: 1000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+        
+        .player-wrapper.minimized:hover {
+            transform: scale(1.02);
+        }
+        
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+        }
+        
+        .player-wrapper.minimized .video-container {
+            height: 100%;
+        }
+        
+        video, iframe {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        
+        .player-wrapper.minimized video,
+        .player-wrapper.minimized iframe {
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* Controls Overlay */
+        .controls-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            padding: 20px;
+            z-index: 10;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        
+        .player-wrapper:not(.minimized):hover .controls-overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .player-wrapper.minimized .controls-overlay {
+            opacity: 0;
+        }
+        
+        /* Minimize Button */
+        .minimize-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 20;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        .minimize-btn:hover {
+            background: #2ecc71;
+            color: black;
+            transform: scale(1.1);
+        }
+        
+        .player-wrapper.minimized .minimize-btn {
+            top: 10px;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            font-size: 14px;
+        }
+        
+        /* Back Button */
+        .back-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            z-index: 20;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        
+        .back-btn:hover {
+            background: #2ecc71;
+            color: black;
+            transform: translateX(-5px);
+        }
+        
+        /* Side Panel */
+        .side-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 380px;
+            height: 100vh;
+            background: rgba(10, 10, 10, 0.98);
+            backdrop-filter: blur(10px);
+            z-index: 15;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+            border-left: 1px solid rgba(46, 204, 113, 0.2);
+        }
+        
+        .side-panel.open {
+            transform: translateX(0);
+        }
+        
+        .panel-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            background: rgba(10, 10, 10, 0.98);
+            z-index: 1;
+        }
+        
+        .panel-header h3 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .close-panel {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .close-panel:hover {
+            color: #2ecc71;
+            transform: rotate(90deg);
+        }
+        
+        .panel-section {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .panel-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2ecc71;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* Episode List */
+        .episode-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .episode-btn {
+            background: rgba(255,255,255,0.05);
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+        
+        .episode-btn:hover, .episode-btn.active {
+            background: #2ecc71;
+            color: black;
+            transform: translateY(-2px);
+        }
+        
+        .episode-btn.disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        
+        /* Recommendations */
+        .recommendations-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .rec-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .rec-card:hover {
+            transform: translateY(-3px);
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .rec-card img {
+            width: 100%;
+            aspect-ratio: 2/3;
+            object-fit: cover;
+        }
+        
+        .rec-card-info {
+            padding: 8px;
+        }
+        
+        .rec-card-title {
+            font-size: 11px;
+            font-weight: 500;
+            margin-bottom: 4px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .rec-card-meta {
+            font-size: 9px;
+            color: #888;
+        }
+        
+        /* Server & Type Selectors */
+        .selector-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .server-btn, .type-btn {
+            background: rgba(255,255,255,0.05);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        
+        .server-btn.active, .type-btn.active {
+            background: #2ecc71;
+            color: black;
+        }
+        
+        /* Season Badge */
+        .season-badge {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        
+        /* Quality Selector */
+        .quality-selector {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .quality-btn {
+            background: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.3s;
+        }
+        
+        .quality-btn:hover, .quality-btn.active {
+            background: #2ecc71;
+            color: black;
+        }
+        
+        /* Toggle Side Panel Button */
+        .toggle-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            border: none;
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 20;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        
+        .toggle-panel:hover {
+            background: #2ecc71;
+            color: black;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .side-panel { width: 100%; }
+            .player-wrapper.minimized { width: 280px; height: 157px; }
+            .back-btn { top: 10px; left: 10px; padding: 8px 16px; font-size: 12px; }
+            .toggle-panel { top: 10px; right: 10px; width: 40px; height: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="player-wrapper" id="playerWrapper">
+        <div class="video-container" id="videoContainer">
+            <video id="video" controls></video>
+        </div>
+        <div class="controls-overlay">
+            <div class="info-bar" style="color: white; display: flex; justify-content: space-between; align-items: center;">
+                <span><i class="fas fa-play-circle"></i> <span id="episodeInfo">{{ title }} - Episode {{ episode }}</span></span>
+                <div class="quality-selector" id="qualitySelector" style="display: none;"></div>
+            </div>
+        </div>
+        <button class="minimize-btn" id="minimizeBtn"><i class="fas fa-compress"></i></button>
+    </div>
+    
+    <button class="back-btn" onclick="history.back()">
+        <i class="fas fa-arrow-left"></i> Back
+    </button>
+    
+    <button class="toggle-panel" id="togglePanel">
+        <i class="fas fa-bars"></i>
+    </button>
+    
+    <div class="side-panel" id="sidePanel">
+        <div class="panel-header">
+            <h3><i class="fas fa-info-circle"></i> Episode Guide</h3>
+            <button class="close-panel" id="closePanel"><i class="fas fa-times"></i></button>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-section-title">
+                <i class="fas fa-server"></i> Server & Audio
+            </div>
+            <div class="selector-group">
+                <button class="server-btn active" data-server="Vidcloud">Vidcloud</button>
+                <button class="server-btn" data-server="Vidstreaming">Vidstreaming</button>
+            </div>
+            <div class="selector-group">
+                <button class="type-btn active" data-type="sub">🇯🇵 SUB (Japanese)</button>
+                <button class="type-btn" data-type="dub">🇺🇸 DUB (English)</button>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-section-title">
+                <i class="fas fa-list"></i> Episodes
+                <span id="seasonBadge" class="season-badge" style="display: none;"></span>
+            </div>
+            <div class="episode-list" id="episodeList"></div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-section-title">
+                <i class="fas fa-thumbs-up"></i> You May Also Like
+            </div>
+            <div class="recommendations-grid" id="recommendationsGrid"></div>
+        </div>
+    </div>
+
+    <script>
+        const dataId = '{{ data_id }}';
+        const server = '{{ server }}';
+        const type = '{{ type }}';
+        const episodeKey = dataId;
+        const title = decodeURIComponent('{{ title }}');
+        const episode = '{{ episode }}';
+        const animeId = '{{ anime_id }}';
+        
+        const video = document.getElementById('video');
+        const episodeInfo = document.getElementById('episodeInfo');
+        const playerWrapper = document.getElementById('playerWrapper');
+        const minimizeBtn = document.getElementById('minimizeBtn');
+        const sidePanel = document.getElementById('sidePanel');
+        const togglePanel = document.getElementById('togglePanel');
+        const closePanel = document.getElementById('closePanel');
+        
+        episodeInfo.innerHTML = `${title} - Episode ${episode}`;
+        
+        let hls = null;
+        let embedCheckInterval = null;
+        let isMinimized = false;
+        let animeData = null;
+        let episodesMap = {};
+        let selectedServer = server;
+        let selectedType = type;
+        let currentEpisode = parseInt(episode);
+        
+        // Load anime data for episodes and recommendations
+        async function loadAnimeData() {
+            try {
+                const response = await fetch(`/api/anime/${animeId}`);
+                const data = await response.json();
+                animeData = data;
+                buildEpisodesMap();
+                renderAvailableTypes();  // Render available types for current episode
+                renderEpisodeList();
+                renderRecommendations();
+                checkForSeasons();
+            } catch (error) {
+                console.error('Failed to load anime data:', error);
+            }
+        }
+        
+        function buildEpisodesMap() {
+            episodesMap = {};
+            const localEpisodes = animeData?.local_episodes || [];
+            localEpisodes.forEach(ep => {
+                episodesMap[ep.episode] = {
+                    ...ep,
+                    episode_title: ep.episode_title || ''  // Include episode title
+                };
+            });
+        }
+        
+        function renderAvailableTypes() {
+            // Get all available types from current episode
+            const episode = episodesMap[currentEpisode];
+            if (!episode) {
+                console.log("Episode not found:", currentEpisode);
+                return;
+            }
+            
+            const servers = episode.servers || {};
+            console.log("Available servers for episode", currentEpisode, ":", servers);
+            
+            const availableTypes = Object.keys(servers).filter(type => servers[type] && servers[type].length > 0);
+            console.log("Available types:", availableTypes);
+            
+            const typeContainer = document.querySelector('.selector-group:nth-of-type(2)');
+            
+            typeContainer.innerHTML = '';
+            
+            // Map type names to display names with proper flags
+            const typeLabels = {
+                'sub': '🇯🇵 SUB (Japanese)',
+                'dub': '🇺🇸 DUB (English)',
+                'raw': '⚪ RAW (No Subtitles)'
+            };
+            
+            // Show buttons for ALL possible types (not just available)
+            // This ensures DUB shows up even if currently empty
+            ['sub', 'dub', 'raw'].forEach(type => {
+                const btn = document.createElement('button');
+                const hasServers = availableTypes.includes(type);
+                
+                btn.className = `type-btn ${type === selectedType && hasServers ? 'active' : ''} ${!hasServers ? 'disabled' : ''}`;
+                btn.dataset.type = type;
+                btn.textContent = typeLabels[type] || type.toUpperCase();
+                btn.title = hasServers ? `Click to select ${type}` : `No ${type} servers available`;
+                
+                if (hasServers) {
+                    btn.addEventListener('click', () => {
+                        selectedType = type;
+                        document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        renderEpisodeList();
+                        if (episodesMap[currentEpisode]) {
+                            const episode = episodesMap[currentEpisode];
+                            const serverData = episode.servers[selectedType]?.find(s => s.name === selectedServer);
+                            if (serverData) {
+                                loadVideoSource(serverData.data_id);
+                            } else {
+                                // Try first available server of this type
+                                const firstServer = episode.servers[selectedType]?.[0];
+                                if (firstServer) {
+                                    selectedServer = firstServer.name;
+                                    updateServerButtons();
+                                    loadVideoSource(firstServer.data_id);
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    btn.disabled = true;
+                    btn.style.opacity = '0.5';
+                }
+                
+                typeContainer.appendChild(btn);
+            });
+            
+            // Update selected type if current one isn't available
+            if (!availableTypes.includes(selectedType) && availableTypes.length > 0) {
+                selectedType = availableTypes[0];
+                document.querySelector(`[data-type="${selectedType}"]`)?.classList.add('active');
+            }
+        }
+        
+        function updateServerButtons() {
+            // Update server button styling based on selection
+            document.querySelectorAll('.server-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.server === selectedServer);
+            });
+        }
+        
+        function renderEpisodeList() {
+            const container = document.getElementById('episodeList');
+            const totalEpisodes = animeData?.episodes || 200;
+            const startEp = 1;
+            const endEp = Math.min(totalEpisodes, 200);
+            
+            container.innerHTML = '';
+            
+            for (let i = startEp; i <= endEp; i++) {
+                const episode = episodesMap[i];
+                const hasData = !!episode;
+                
+                // Check if this episode has servers for selected type
+                let hasServer = false;
+                if (hasData && episode.servers) {
+                    const typeServers = episode.servers[selectedType];
+                    hasServer = typeServers && Array.isArray(typeServers) && typeServers.some(s => s.name === selectedServer);
+                }
+                
+                const btn = document.createElement('button');
+                btn.className = `episode-btn ${currentEpisode === i ? 'active' : ''} ${!hasServer ? 'disabled' : ''}`;
+                btn.textContent = i;
+                btn.title = hasServer ? `Episode ${i}` : `Episode ${i} not available`;
+                
+                if (hasServer) {
+                    btn.onclick = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        try {
+                            loadEpisode(i);
+                        } catch (err) {
+                            console.error("Error loading episode:", err);
+                            updateStatus('error', 'Error loading episode');
+                        }
+                    };
+                } else {
+                    btn.disabled = true;
+                    btn.onclick = null;
+                }
+                
+                container.appendChild(btn);
+            }
+        }
+        
+        function checkForSeasons() {
+            const seasons = animeData?.seasons || {};
+            const seasonBadge = document.getElementById('seasonBadge');
+            if (seasons.sequel) {
+                seasonBadge.style.display = 'inline-block';
+                seasonBadge.innerHTML = `<i class="fas fa-forward"></i> Season 2 Available`;
+                seasonBadge.onclick = () => {
+                    if (confirm('Go to next season?')) {
+                        window.location.href = `/anime/${seasons.sequel.id}`;
+                    }
+                };
+                seasonBadge.style.cursor = 'pointer';
+            }
+        }
+        
+        function renderRecommendations() {
+            const container = document.getElementById('recommendationsGrid');
+            const recommendations = animeData?.recommendations || [];
+            
+            if (recommendations.length === 0) {
+                container.innerHTML = '<div style="color: #666; text-align: center; padding: 20px;">No recommendations available</div>';
+                return;
+            }
+            
+            container.innerHTML = recommendations.slice(0, 6).map(rec => `
+                <div class="rec-card" onclick="location.href='/anime/${rec.id}'">
+                    <img src="${rec.cover || 'https://via.placeholder.com/150x225?text=No+Image'}" alt="${rec.title}">
+                    <div class="rec-card-info">
+                        <div class="rec-card-title">${rec.title}</div>
+                        <div class="rec-card-meta">
+                            ${rec.format || 'TV'} • ${rec.score ? `⭐ ${Math.round(rec.score/10)}` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        async function loadEpisode(epNum) {
+            currentEpisode = epNum;
+            const episode = episodesMap[epNum];
+            
+            // Update display with episode title if available
+            const episodeTitle = episode?.episode_title || '';
+            const displayText = episodeTitle 
+                ? `${title} - Episode ${epNum}: ${episodeTitle}`
+                : `${title} - Episode ${epNum}`;
+            episodeInfo.innerHTML = displayText;
+            
+            if (!episode) return;
+            
+            // Update available audio types when episode changes
+            renderAvailableTypes();
+            
+            const serverData = episode.servers[selectedType]?.find(s => s.name === selectedServer);
+            if (!serverData) {
+                // Try first available type if current isn't available
+                const availableTypes = Object.keys(episode.servers || {});
+                if (availableTypes.length > 0) {
+                    selectedType = availableTypes[0];
+                    renderAvailableTypes();
+                    const firstServer = episode.servers[selectedType]?.[0];
+                    if (firstServer) {
+                        selectedServer = firstServer.name;
+                        updateServerButtons();
+                    }
+                }
+                return;
+            }
+            
+            // Update URL without reload
+            const url = new URL(window.location.href);
+            url.searchParams.set('id', serverData.data_id);
+            url.searchParams.set('ep', epNum);
+            window.history.pushState({}, '', url);
+            
+            // Reload video
+            loadVideoSource(serverData.data_id);
+            renderEpisodeList();
+        }
+        
+        async function loadVideoSource(dataId) {
+            updateStatus('loading', 'Loading...');
+            
+            try {
+                const response = await fetch(`/api/episode/${dataId}?server=${selectedServer}&type=${selectedType}&key=${dataId}`);
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Failed to load');
+                }
+                
+                if (data.cached && data.m3u8) {
+                    updateStatus('cached', '✓ Using cached stream');
+                    playHLS(data.m3u8);
+                } else if (data.embed_url) {
+                    updateStatus('loading', 'Loading embed...');
+                    showEmbed(data.embed_url);
+                    waitForCache(dataId);
+                } else {
+                    throw new Error('No video source');
+                }
+            } catch (error) {
+                updateStatus('error', error.message);
+                showError(error.message);
+            }
+        }
+        
+        function updateStatus(status, message) {
+            // Status update can be shown in UI if needed
+            console.log(`${status}: ${message}`);
+        }
+        
+        function playHLS(m3u8Url) {
+            const container = document.getElementById('videoContainer');
+            container.innerHTML = '<video id="video" controls></video>';
+            const newVideo = document.getElementById('video');
+            
+            if (Hls.isSupported()) {
+                if (hls) hls.destroy();
+                hls = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    xhrSetup: (xhr, url) => {
+                        xhr.setRequestHeader('Referer', 'https://9animetv.to/');
+                    }
+                });
+                
+                hls.loadSource(m3u8Url);
+                hls.attachMedia(newVideo);
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    newVideo.play().catch(e => console.log('Auto-play prevented'));
+                    if (hls.levels && hls.levels.length > 1) {
+                        updateQualitySelector(hls.levels);
+                    }
+                });
+            } else if (newVideo.canPlayType('application/vnd.apple.mpegurl')) {
+                newVideo.src = m3u8Url;
+            }
+        }
+        
+        function updateQualitySelector(levels) {
+            const container = document.getElementById('qualitySelector');
+            container.style.display = 'flex';
+            container.innerHTML = '<button class="quality-btn active" data-quality="auto">Auto</button>';
+            
+            levels.forEach((level, index) => {
+                const height = level.height || 'Unknown';
+                const btn = document.createElement('button');
+                btn.className = 'quality-btn';
+                btn.dataset.quality = index;
+                btn.textContent = `${height}p`;
+                btn.onclick = () => {
+                    hls.currentLevel = index;
+                    document.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                };
+                container.appendChild(btn);
+            });
+        }
+        
+        function showEmbed(embedUrl) {
+            const container = document.getElementById('videoContainer');
+            container.innerHTML = `<iframe src="${embedUrl}" allowfullscreen frameborder="0"></iframe>`;
+        }
+        
+        function waitForCache(dataId) {
+            if (embedCheckInterval) clearInterval(embedCheckInterval);
+            let attempts = 0;
+            embedCheckInterval = setInterval(async () => {
+                attempts++;
+                const response = await fetch(`/api/episode/${dataId}?server=${selectedServer}&type=${selectedType}&key=${dataId}`);
+                const data = await response.json();
+                if (data.cached && data.m3u8) {
+                    clearInterval(embedCheckInterval);
+                    const container = document.getElementById('videoContainer');
+                    container.innerHTML = '<video id="video" controls></video>';
+                    playHLS(data.m3u8);
+                } else if (attempts >= 12) {
+                    clearInterval(embedCheckInterval);
+                }
+            }, 5000);
+        }
+        
+        function showError(message) {
+            const container = document.getElementById('videoContainer');
+            container.innerHTML = `
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: white;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 48px; margin-bottom: 20px;"></i>
+                    <p>${message}</p>
+                    <button onclick="location.reload()" style="background: #2ecc71; border: none; padding: 10px 20px; border-radius: 30px; margin-top: 15px; cursor: pointer;">Retry</button>
+                </div>
+            `;
+        }
+        
+        // Minimize/Maximize
+        minimizeBtn.addEventListener('click', () => {
+            if (isMinimized) {
+                playerWrapper.classList.remove('minimized');
+                minimizeBtn.innerHTML = '<i class="fas fa-compress"></i>';
+                document.body.style.overflow = '';
+            } else {
+                playerWrapper.classList.add('minimized');
+                minimizeBtn.innerHTML = '<i class="fas fa-expand"></i>';
+                document.body.style.overflow = 'auto';
+            }
+            isMinimized = !isMinimized;
+        });
+        
+        playerWrapper.addEventListener('click', (e) => {
+            if (isMinimized && e.target !== minimizeBtn) {
+                playerWrapper.classList.remove('minimized');
+                minimizeBtn.innerHTML = '<i class="fas fa-compress"></i>';
+                isMinimized = false;
+                document.body.style.overflow = '';
+            }
+        });
+        
+        // Side Panel
+        togglePanel.addEventListener('click', () => sidePanel.classList.add('open'));
+        closePanel.addEventListener('click', () => sidePanel.classList.remove('open'));
+        
+        // Server change
+        document.querySelectorAll('.server-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedServer = btn.dataset.server;
+                updateServerButtons();
+                renderEpisodeList();
+                if (episodesMap[currentEpisode]) {
+                    const episode = episodesMap[currentEpisode];
+                    const serverData = episode.servers[selectedType]?.find(s => s.name === selectedServer);
+                    if (serverData) {
+                        loadVideoSource(serverData.data_id);
+                    }
+                }
+            });
+        });
+        
+        // Type change is now handled dynamically in renderAvailableTypes()
+        // Keep this for any statically-rendered types (fallback)
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                // Only process if not dynamically added
+                if (!btn.dataset.processed) {
+                    selectedType = btn.dataset.type;
+                    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderEpisodeList();
+                    if (episodesMap[currentEpisode]) {
+                        const episode = episodesMap[currentEpisode];
+                        const serverData = episode.servers[selectedType]?.find(s => s.name === selectedServer);
+                        if (serverData) {
+                            loadVideoSource(serverData.data_id);
+                        }
+                    }
+                }
+            });
+        });
+        
+        // Load everything
+        loadAnimeData();
+        loadVideoSource(dataId);
+        
+        window.addEventListener('beforeunload', () => {
+            if (hls) hls.destroy();
+            if (embedCheckInterval) clearInterval(embedCheckInterval);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>{{ title }} - AnimeStream</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0a;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            color: #fff;
+        }
+        
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+            padding: 20px;
+            min-height: 100vh;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .main-layout.fullscreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100vw;
+            height: 100vh;
+            grid-template-columns: 1fr;
+            padding: 0;
+            margin: 0;
+            max-width: 100%;
+            gap: 0;
+            z-index: 1000;
+        }
+
+        /* Player Container */
+        .player-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .player-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+        }
+
+        .video-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* Info Box */
+        .anime-info-box {
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .anime-info-box h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: #ff6b6b;
+        }
+
+        .anime-info-box .episode-info {
+            font-size: 14px;
+            color: #aaa;
+            margin-bottom: 12px;
+        }
+
+        .controls-bar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            background: #ff6b6b;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+
+        .btn.secondary {
+            background: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+            border: 1px solid #ff6b6b;
+        }
+
+        .btn.secondary:hover {
+            background: rgba(255, 107, 107, 0.3);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Audio/DUB-SUB Selector */
+        .audio-selector {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .audio-selector label {
+            font-size: 12px;
+            color: #aaa;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .audio-btn {
+            padding: 6px 12px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,107,107,0.3);
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .audio-btn.active {
+            background: #ff6b6b;
+            border-color: #ff6b6b;
+            color: white;
+        }
+
+        .audio-btn:hover {
+            background: rgba(255,107,107,0.5);
+            border-color: #ff6b6b;
+        }
+
+        .audio-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Episode badge with audio type */
+        .episode-badge-audio {
+            font-size: 10px;
+            color: #ff6b6b;
+            margin-top: 4px;
+            min-height: 14px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar.hidden {
+            display: none;
+        }
+
+        .recommendations {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .recommendations h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #ff6b6b;
+        }
+
+        .anime-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+
+        .anime-item:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: #ff6b6b;
+        }
+
+        .anime-item .title {
+            font-size: 12px;
+            color: #fff;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .anime-item .episodes {
+            font-size: 11px;
+            color: #888;
+        }
+
+        /* Loading & Error */
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 2000;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #ff6b6b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(0,0,0,0.95);
+            padding: 40px;
+            border-radius: 12px;
+            min-width: 320px;
+            border: 2px solid #ff6b6b;
+            z-index: 2000;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .error h3 {
+            color: #ff6b6b;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .error p {
+            margin-bottom: 15px;
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        .error .btn {
+            margin: 5px;
+            display: inline-block;
+        }
+
+        .episodes-list-section {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .episodes-list-section h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #ff6b6b;
+            flex-shrink: 0;
+        }
+
+        .episodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 8px;
+            flex: 1;
+        }
+
+        .episode-btn {
+            padding: 10px 8px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s;
+            text-align: center;
+            min-height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .episode-btn:hover {
+            background: rgba(255,107,107,0.3);
+            border-color: #ff6b6b;
+            transform: translateY(-1px);
+        }
+
+        .episode-btn.active {
+            background: #ff6b6b;
+            border-color: #ff6b6b;
+            color: white;
+            font-weight: bold;
+        }
+
+        .episodes-list-section::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .episodes-list-section::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 3px;
+        }
+
+        .episodes-list-section::-webkit-scrollbar-thumb {
+            background: rgba(255,107,107,0.5);
+            border-radius: 3px;
+        }
+
+        .episodes-list-section::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,107,107,0.7);
+        }
+
+        /* ========== NEW: Recommendations & Seasons Styles ========== */
+        .recommendations-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #ff6b6b;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 3px;
+            height: 20px;
+            background: #ff6b6b;
+            border-radius: 2px;
+        }
+
+        .recommendations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .rec-card {
+            text-decoration: none;
+            color: white;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .rec-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255,255,255,0.1);
+        }
+
+        .rec-card img {
+            width: 100%;
+            aspect-ratio: 2/3;
+            object-fit: cover;
+        }
+
+        .rec-card-info {
+            padding: 8px;
+        }
+
+        .rec-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .rec-card-meta {
+            font-size: 11px;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        .seasons-section {
+            margin-bottom: 20px;
+        }
+
+        .seasons-list {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .season-btn {
+            padding: 8px 16px;
+            background: rgba(255,107,107,0.1);
+            border: 1px solid rgba(255,107,107,0.3);
+            border-radius: 20px;
+            color: #ff6b6b;
+            text-decoration: none;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+
+        .season-btn:hover {
+            background: rgba(255,107,107,0.2);
+            transform: translateY(-2px);
+        }
+        /* ========== END NEW STYLES ========== */
+
+        /* Responsive - TV/Large Desktop (1920px+) */
+        @media (min-width: 1920px) {
+            .main-layout {
+                grid-template-columns: 1fr 400px;
+                padding: 40px;
+                gap: 40px;
+            }
+            .player-wrapper {
+                aspect-ratio: 16/9;
+            }
+            .anime-info-box h1 {
+                font-size: 32px;
+            }
+            .anime-info-box .episode-info {
+                font-size: 18px;
+            }
+            .sidebar {
+                gap: 30px;
+            }
+        }
+
+        /* Desktop (1440px - 1919px) */
+        @media (min-width: 1440px) and (max-width: 1919px) {
+            .main-layout {
+                grid-template-columns: 1fr 350px;
+                gap: 30px;
+                padding: 30px;
+            }
+        }
+
+        /* Laptop/Large Screen (1024px - 1439px) */
+        @media (min-width: 1024px) and (max-width: 1439px) {
+            .main-layout {
+                grid-template-columns: 1fr 300px;
+                gap: 20px;
+                padding: 20px;
+            }
+        }
+
+        /* Tablet Portrait (768px - 1023px) */
+        @media (min-width: 768px) and (max-width: 1023px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto;
+                gap: 15px;
+                padding: 15px;
+            }
+
+            .sidebar {
+                grid-column: 1;
+                position: static;
+                flex-direction: row;
+                overflow-x: auto;
+                height: auto;
+            }
+
+            .recommendations {
+                flex: 0 0 auto;
+                min-width: 280px;
+            }
+
+            .episodes-list-section {
+                max-height: 300px;
+            }
+
+            .player-wrapper {
+                aspect-ratio: 16/9;
+            }
+        }
+
+        /* Tablet Landscape & Small Laptop (480px - 767px) */
+        @media (max-width: 767px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                padding: 10px;
+                gap: 10px;
+            }
+
+            .player-wrapper {
+                aspect-ratio: 16/9;
+            }
+
+            .anime-info-box h1 {
+                font-size: 18px;
+            }
+
+            .anime-info-box .episode-info {
+                font-size: 12px;
+            }
+
+            .sidebar {
+                display: none;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                top: 60px;
+                background: rgba(0,0,0,0.98);
+                border-top: 2px solid #ff6b6b;
+                z-index: 990;
+                padding: 15px;
+                padding-top: 10px;
+                flex-direction: column;
+                overflow-y: auto;
+                height: calc(100vh - 60px);
+                border-radius: 0;
+                gap: 10px;
+            }
+
+            .sidebar.mobile-show {
+                display: flex;
+            }
+
+            .recommendations {
+                display: none;
+            }
+
+            .episodes-list-section {
+                max-height: calc(100vh - 120px);
+                margin: 0;
+            }
+
+            .episodes-grid {
+                grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+            }
+
+            .episode-btn {
+                font-size: 11px;
+                min-height: 40px;
+                padding: 8px 6px;
+            }
+
+            .btn {
+                padding: 8px 12px;
+                font-size: 12px;
+            }
+
+            .controls-bar {
+                gap: 8px;
+            }
+        }
+
+        /* Small Phone (320px - 479px) */
+        @media (max-width: 479px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                padding: 8px;
+                gap: 8px;
+            }
+
+            .header {
+                padding-bottom: 10px;
+                margin-bottom: 10px;
+            }
+
+            .header h1 {
+                font-size: 14px;
+            }
+
+            .player-wrapper {
+                aspect-ratio: 16/9;
+            }
+
+            .anime-info-box {
+                padding: 12px;
+            }
+
+            .anime-info-box h1 {
+                font-size: 16px;
+                margin-bottom: 6px;
+            }
+
+            .anime-info-box .episode-info {
+                font-size: 10px;
+            }
+
+            .controls-bar {
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+
+            .btn {
+                padding: 6px 10px;
+                font-size: 11px;
+            }
+
+            .sidebar {
+                display: none;
+            }
+
+            .sidebar.mobile-show {
+                display: flex;
+                height: auto;
+                max-height: 50vh;
+                padding: 10px;
+            }
+
+            .episodes-list-section {
+                max-height: 40vh;
+            }
+
+            .episodes-grid {
+                grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+                gap: 6px;
+            }
+
+            .episode-btn {
+                font-size: 10px;
+                min-height: 38px;
+                padding: 6px 4px;
+            }
+        }
+
+        /* Toggle Episodes Button */
+        .toggle-episodes-btn {
+            display: none;
+            padding: 8px 12px;
+            background: #ff6b6b;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .toggle-episodes-btn:hover {
+            background: #ff5252;
+        }
+
+        @media (max-width: 767px) {
+            .toggle-episodes-btn {
+                display: block;
+            }
+        }
+
+        /* TV/Very Large Display (>2560px) */
+        @media (min-width: 2560px) {
+            .main-layout {
+                grid-template-columns: 2fr 1fr;
+                gap: 60px;
+                padding: 60px;
+            }
+            .player-wrapper {
+                aspect-ratio: 16/9;
+            }
+            .anime-info-box h1 {
+                font-size: 48px;
+            }
+            .anime-info-box .episode-info {
+                font-size: 24px;
+            }
+            .episode-btn {
+                min-height: 60px;
+                font-size: 16px;
+            }
+            .btn {
+                padding: 16px 24px;
+                font-size: 16px;
+            }
+        }
+
+        /* Back button & header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .back-btn {
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+
+        .back-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .view-toggle {
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+
+        .view-toggle:hover {
+            background: rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <button class="back-btn" onclick="goBack()">← Back</button>
+        <h1 style="flex: 1; margin: 0 20px; font-size: 18px;">{{ title | safe }}</h1>
+    </div>
+
+    <div class="main-layout" id="mainLayout">
+        <!-- Player Section -->
+        <div class="player-section">
+            <div class="player-wrapper">
+                <div class="loading show" id="loading">
+                    <div class="spinner"></div>
+                    <div>Loading player...</div>
+                </div>
+                
+                <div class="error" id="error">
+                    <h3>⚠️ Failed to Load Video</h3>
+                    <p id="errorMessage"></p>
+                    <div class="btn-group">
+                        <button class="btn" onclick="location.reload()">Retry</button>
+                        <button class="btn secondary" onclick="goToAnime()">Go to Anime</button>
+                        <button class="btn secondary" onclick="window.location.href='/'">Home</button>
+                    </div>
+                </div>
+                
+                <iframe id="videoFrame" class="video-iframe" allowfullscreen allow="autoplay; fullscreen; accelerometer; gyroscope; picture-in-picture" sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals"></iframe>
+            </div>
+
+            <div class="anime-info-box">
+                <h1 id="episodeTitle">{{ title | safe }}</h1>
+                <div class="episode-info">Episode <span id="currEpisode">{{ episode }}</span></div>
+                <div class="controls-bar" style="margin-top: 15px;">
+                    <div class="audio-selector" id="audioSelector">
+                        <label>Audio:</label>
+                        <button class="audio-btn active" id="subBtn" onclick="switchAudio('sub')">🎤 Sub</button>
+                        <button class="audio-btn" id="dubBtn" onclick="switchAudio('dub')">🎬 Dub</button>
+                    </div>
+                    <button class="btn secondary" onclick="goToAnime()">View All Episodes</button>
+                    <button class="toggle-episodes-btn" id="toggleEpisodesBtn" onclick="toggleEpisodesList()">📺 Episodes</button>
+                </div>
+            </div>
+
+            <!-- ========== NEW: Seasons Section ========== -->
+            <div id="seasonsSection" class="seasons-section" style="display: none;">
+                <div class="section-title">📺 Seasons</div>
+                <div id="seasonsList" class="seasons-list"></div>
+            </div>
+
+            <!-- ========== NEW: Recommendations Below Player ========== -->
+            <div class="recommendations-section">
+                <div class="section-title">👍 You May Also Like</div>
+                <div id="recommendationsGrid" class="recommendations-grid">
+                    <div class="loading" style="position: relative; display: flex; justify-content: center; align-items: center; min-height: 200px;">
+                        <div class="spinner" style="width: 30px; height: 30px;"></div>
+                        <div style="margin-left: 10px;">Loading recommendations...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar - Episodes List -->
+        <div class="sidebar" id="sidebar">
+            <div class="episodes-list-section">
+                <h3>All Episodes</h3>
+                <div class="episodes-grid" id="episodesGrid">
+                    <p style="color: #888; font-size: 12px; grid-column: 1/-1; padding: 20px; text-align: center;">Loading episodes...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const episodeId = "{{ episode_id }}";
+        const animeId = "{{ anime_id }}";
+        const animeTitle = "{{ title | safe }}";
+        let currentEp = parseInt("{{ episode }}");
+        let currentAudio = 'sub';  // Default to sub
+        let allEpisodes = [];
+
+        // Escape HTML
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ========== NEW: Load Recommendations ==========
+        async function loadWatchRecommendations(animeId) {
+            try {
+                const response = await fetch(`/api/recommendations/${animeId}`);
+                const recommendations = await response.json();
+                
+                const container = document.getElementById('recommendationsGrid');
+                if (!container) return;
+                
+                if (!recommendations || recommendations.length === 0) {
+                    container.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">No recommendations available</div>';
+                    return;
+                }
+                
+                container.innerHTML = '';
+                recommendations.forEach(rec => {
+                    const card = document.createElement('a');
+                    card.className = 'rec-card';
+                    card.href = `/anime/${rec.id}`;
+                    card.innerHTML = `
+                        <div>
+                            <img src="/api/anime/${rec.id}/image" 
+                                 data-src="/api/anime/${rec.id}/image"
+                                 alt="${escapeHtml(rec.title)}" 
+                                 loading="lazy"
+                                 onerror="this.src='https://via.placeholder.com/300x450/1a1a2e/ffffff?text=No+Image'">
+                        </div>
+                        <div class="rec-card-info">
+                            <div class="rec-card-title">${escapeHtml(rec.title)}</div>
+                            <div class="rec-card-meta">📺 ${rec.episodes || 0} eps</div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                    
+                    // Lazy load image
+                    const img = card.querySelector('img');
+                    if (img && 'IntersectionObserver' in window) {
+                        const observer = new IntersectionObserver((entries) => {
+                            entries.forEach(entry => {
+                                if (entry.isIntersecting) {
+                                    const targetImg = entry.target;
+                                    const src = targetImg.dataset.src;
+                                    if (src) {
+                                        targetImg.src = src;
+                                        observer.unobserve(targetImg);
+                                    }
+                                }
+                            });
+                        }, { rootMargin: '50px' });
+                        observer.observe(img);
+                    } else if (img && img.dataset.src) {
+                        img.src = img.dataset.src;
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading recommendations:', error);
+                const container = document.getElementById('recommendationsGrid');
+                if (container) {
+                    container.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">Failed to load recommendations</div>';
+                }
+            }
+        }
+
+        // ========== NEW: Load Seasons (Season 1, Season 2, etc.) ==========
+        async function loadSeasons(animeId) {
+            try {
+                const response = await fetch(`/api/anime/${animeId}/seasons`);
+                const seasons = await response.json();
+                
+                const container = document.getElementById('seasonsList');
+                const section = document.getElementById('seasonsSection');
+                
+                if (!container || !section) return;
+                
+                if (seasons && seasons.length > 0) {
+                    section.style.display = 'block';
+                    container.innerHTML = '';
+                    seasons.forEach(season => {
+                        const btn = document.createElement('a');
+                        btn.className = 'season-btn';
+                        btn.href = `/anime/${season.id}`;
+                        btn.innerHTML = season.name || `Season ${season.number}`;
+                        container.appendChild(btn);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading seasons:', error);
+            }
+        }
+
+        // Toggle episodes list on mobile
+        function toggleEpisodesList() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('mobile-show');
+            const btn = document.getElementById('toggleEpisodesBtn');
+            btn.textContent = sidebar.classList.contains('mobile-show') ? '✕ Close' : '📺 Episodes';
+        }
+
+        // Switch audio type (sub/dub)
+        function switchAudio(audio) {
+            currentAudio = audio;
+            document.getElementById('subBtn').classList.toggle('active', audio === 'sub');
+            document.getElementById('dubBtn').classList.toggle('active', audio === 'dub');
+            
+            // Reload player with new audio
+            const ep = allEpisodes.find(e => parseInt(e.episode) === currentEp);
+            if (ep) {
+                loadPlayerForEpisode(ep.episode_id);
+            }
+        }
+
+        // Load specific episode
+        async function loadEpisode(episodeNum) {
+            const ep = allEpisodes.find(e => parseInt(e.episode) === episodeNum);
+            if (!ep) return;
+
+            currentEp = episodeNum;
+            
+            // Hide episodes on mobile after selection
+            const sidebar = document.getElementById('sidebar');
+            if (window.innerWidth <= 767) {
+                sidebar.classList.remove('mobile-show');
+                document.getElementById('toggleEpisodesBtn').textContent = '📺 Episodes';
+            }
+
+            // Update UI
+            document.getElementById('currEpisode').textContent = episodeNum;
+            document.getElementById('episodeTitle').textContent = animeTitle + ' - EP ' + episodeNum;
+            document.title = `${animeTitle} EP ${episodeNum} - AnimeStream`;
+
+            // Update audio button availability
+            updateAudioButtons(ep);
+
+            // Update active button
+            document.querySelectorAll('.episode-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (parseInt(btn.dataset.ep) === episodeNum) {
+                    btn.classList.add('active');
+                    btn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            });
+
+            // Load player
+            loadPlayerForEpisode(ep.episode_id);
+        }
+
+        // Update audio button availability based on episode
+        function updateAudioButtons(ep) {
+            const hasSub = ep.sub || false;
+            const hasDub = ep.dub || false;
+            
+            const subBtn = document.getElementById('subBtn');
+            const dubBtn = document.getElementById('dubBtn');
+            
+            subBtn.disabled = !hasSub;
+            dubBtn.disabled = !hasDub;
+            
+            // If current audio not available, switch to available one
+            if (currentAudio === 'sub' && !hasSub && hasDub) {
+                switchAudio('dub');
+            } else if (currentAudio === 'dub' && !hasDub && hasSub) {
+                switchAudio('sub');
+            }
+        }
+
+        // Load player for specific episode
+        async function loadPlayerForEpisode(epId) {
+            const loading = document.getElementById('loading');
+            const videoFrame = document.getElementById('videoFrame');
+            const error = document.getElementById('error');
+            
+            loading.classList.add('show');
+            error.classList.remove('show');
+            
+            if (!epId || epId === 'undefined' || epId === 'None') {
+                error.classList.add('show');
+                document.getElementById('errorMessage').textContent = 'No episode ID provided';
+                loading.classList.remove('show');
+                return;
+            }
+            
+            try {
+                console.log(`Fetching embed URL for episode: ${epId} (${currentAudio})`);
+                const response = await fetch(`/api/episode/${epId}?audio=${currentAudio}`);
+                const data = await response.json();
+                
+                if (data.success && data.embed_url) {
+                    console.log(`Embedding (${data.audio}):`, data.embed_url);
+                    const embedUrl = data.embed_url + (data.embed_url.includes('?') ? '&' : '?') + '_debug=true';
+                    videoFrame.src = embedUrl;
+                    loading.classList.remove('show');
+                    
+                    // Show server health if available
+                    if (data.server_health && data.server_health.is_slow) {
+                        console.warn('⚠️ Server is slow, next switch available in 60s');
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to load video');
+                }
+            } catch (err) {
+                console.error('Error:', err);
+                error.classList.add('show');
+                document.getElementById('errorMessage').textContent = err.message + ' (ID: ' + epId + ')';
+                loading.classList.remove('show');
+            }
+        }
+
+        // Save current page to history for back button
+        function savePageState() {
+            try {
+                sessionStorage.setItem('lastAnimePage', window.location.pathname);
+                sessionStorage.setItem('lastAnimeScroll', window.scrollY);
+            } catch (e) {
+                window.lastAnimePage = window.location.pathname;
+            }
+        }
+
+        // Go back to previous page
+        function goBack() {
+            try {
+                const lastPage = sessionStorage.getItem('lastAnimePage');
+                if (lastPage && lastPage !== window.location.pathname) {
+                    window.location.href = lastPage;
+                    return;
+                }
+            } catch (e) {}
+            window.location.href = '/anime/' + animeId;
+        }
+
+        // Go to anime page
+        function goToAnime() {
+            savePageState();
+            window.location.href = '/anime/' + animeId;
+        }
+
+        // Load all episodes
+        async function loadAllEpisodes() {
+            try {
+                const response = await fetch(`/api/anime/${animeId}`);
+                const anime = await response.json();
+                
+                if (anime.local_episodes && anime.local_episodes.length > 0) {
+                    allEpisodes = anime.local_episodes;
+                    const grid = document.getElementById('episodesGrid');
+                    grid.innerHTML = '';
+                    
+                    anime.local_episodes.forEach(ep => {
+                        const epNum = parseInt(ep.episode);
+                        const btn = document.createElement('button');
+                        btn.className = 'episode-btn' + (epNum === currentEp ? ' active' : '');
+                        btn.dataset.ep = epNum;
+                        btn.textContent = 'Ep ' + ep.episode;
+                        btn.onclick = () => loadEpisode(epNum);
+                        grid.appendChild(btn);
+                    });
+                } else {
+                    document.getElementById('episodesGrid').innerHTML = '<p style="color: #888; font-size: 12px; grid-column: 1/-1; padding: 20px; text-align: center;">No episodes available</p>';
+                }
+            } catch (error) {
+                console.error('Error loading episodes:', error);
+                document.getElementById('episodesGrid').innerHTML = '<p style="color: #888; font-size: 12px; grid-column: 1/-1; padding: 20px; text-align: center;">Failed to load episodes</p>';
+            }
+        }
+
+        // Load player
+        async function loadPlayer() {
+            const loading = document.getElementById('loading');
+            const videoFrame = document.getElementById('videoFrame');
+            const error = document.getElementById('error');
+            
+            if (!episodeId || episodeId === 'undefined' || episodeId === 'None') {
+                error.classList.add('show');
+                document.getElementById('errorMessage').textContent = 'No episode ID provided';
+                loading.classList.remove('show');
+                return;
+            }
+            
+            try {
+                console.log('Fetching embed URL for episode:', episodeId);
+                const response = await fetch(`/api/episode/${episodeId}`);
+                const data = await response.json();
+                
+                if (data.success && data.embed_url) {
+                    console.log('Embedding:', data.embed_url);
+                    const embedUrl = data.embed_url + (data.embed_url.includes('?') ? '&' : '?') + '_debug=true';
+                    videoFrame.src = embedUrl;
+                    loading.classList.remove('show');
+                    loadAllEpisodes();  // Load all episodes for navigation
+                    
+                    // ========== NEW: Load recommendations and seasons ==========
+                    if (animeId && animeId !== 'None' && animeId !== '') {
+                        loadWatchRecommendations(animeId);
+                        loadSeasons(animeId);
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to load video');
+                }
+            } catch (err) {
+                console.error('Error:', err);
+                error.classList.add('show');
+                document.getElementById('errorMessage').textContent = err.message + ' (ID: ' + episodeId + ')';
+                loading.classList.remove('show');
+            }
+        }
+
+        // Handle window resize to show/hide episodes button
+        window.addEventListener('resize', () => {
+            const sidebar = document.getElementById('sidebar');
+            const toggleBtn = document.getElementById('toggleEpisodesBtn');
+            if (window.innerWidth > 767) {
+                sidebar.classList.remove('mobile-show');
+                toggleBtn.textContent = '📺 Episodes';
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace') {
+                e.preventDefault();
+                goBack();
+            }
+            // Arrow keys to navigate episodes
+            if (e.key === 'ArrowLeft' && currentEp > 1) {
+                loadEpisode(currentEp - 1);
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowRight' && currentEp < allEpisodes.length) {
+                loadEpisode(currentEp + 1);
+                e.preventDefault();
+            }
+        });
+
+        // Load on start
+        document.addEventListener('DOMContentLoaded', () => {
+            savePageState();
+            loadPlayer();
+        });
+        
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadPlayer);
+        } else {
+            loadPlayer();
+        }
+    </script>
+</body>
+</html>

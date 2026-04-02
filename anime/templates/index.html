@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AnimeStream - Watch Anime Online</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #0a0a15 0%, #0f0f2e 100%);
+            background-attachment: fixed;
+            color: #fff;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #0a0a15 0%, #1a1a3e 100%);
+            padding: 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 8px 32px rgba(0, 217, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(0, 217, 255, 0.1);
+        }
+        
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #00D9FF, #B24BF3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 217, 255, 0.3);
+        }
+        
+        .search-box {
+            flex: 1;
+            max-width: 500px;
+            position: relative;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            background: rgba(0, 217, 255, 0.05);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        
+        .search-input:focus {
+            background: rgba(0, 217, 255, 0.1);
+            border-color: rgba(0, 217, 255, 0.5);
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+        
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        
+        .categories {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            scrollbar-width: thin;
+        }
+        
+        .category-btn {
+            padding: 8px 20px;
+            background: rgba(178, 75, 243, 0.1);
+            border: 1px solid rgba(178, 75, 243, 0.3);
+            border-radius: 20px;
+            color: #B24BF3;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .category-btn.active {
+            background: linear-gradient(135deg, #00D9FF, #B24BF3);
+            border-color: #00D9FF;
+            color: white;
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.4);
+        }
+        
+        .category-btn:hover {
+            background: rgba(0, 217, 255, 0.15);
+            border-color: #00D9FF;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .section-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(180deg, #00D9FF, #B24BF3);
+            border-radius: 2px;
+            box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+        }
+        
+        .anime-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .anime-card {
+            background: linear-gradient(135deg, #111828 0%, #1a1a3e 100%);
+            border: 1px solid rgba(0, 217, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.3s;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .anime-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(0, 217, 255, 0.25);
+            border-color: rgba(0, 217, 255, 0.5);
+        }
+        
+        .anime-cover {
+            position: relative;
+            aspect-ratio: 2 / 3;
+            width: 100%;
+            background: linear-gradient(135deg, #1a1a3e, #2a2a4e);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        
+        .anime-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+        
+        .anime-card:hover .anime-cover img {
+            transform: scale(1.05);
+        }
+        
+        .episode-badge {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0, 217, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #0a0a15;
+            font-weight: 700;
+            box-shadow: 0 0 15px rgba(0, 217, 255, 0.4);
+            z-index: 2;
+        }
+        
+        .anime-info {
+            padding: 12px;
+            flex: 1;
+        }
+        
+        .anime-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.4;
+            min-height: 38px;
+        }
+        
+        .anime-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #888;
+            margin-top: 8px;
+        }
+        
+        .score {
+            color: #FFD700;
+            font-weight: 600;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #888;
+        }
+        
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 217, 255, 0.2);
+            border-top-color: #00D9FF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+            box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .no-results {
+            text-align: center;
+            padding: 60px;
+            color: #888;
+            font-size: 18px;
+        }
+        
+        .error {
+            text-align: center;
+            padding: 60px;
+            color: #00D9FF;
+        }
+        
+        .admin-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .admin-modal-content {
+            background: #0a0a15;
+            border: 2px solid #00D9FF;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 900px;
+            height: 650px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 50px rgba(0, 217, 255, 0.3);
+        }
+        
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid rgba(0, 217, 255, 0.2);
+        }
+        
+        .admin-header h2 {
+            color: #00D9FF;
+            font-size: 20px;
+        }
+        
+        .admin-close {
+            background: none;
+            border: none;
+            color: #00D9FF;
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .admin-close:hover {
+            color: #B24BF3;
+        }
+        
+        .admin-login {
+            display: flex;
+            gap: 10px;
+            padding: 30px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+        }
+        
+        .admin-login input {
+            padding: 12px;
+            background: rgba(0, 217, 255, 0.05);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            border-radius: 6px;
+            color: #00D9FF;
+            font-family: 'Courier New', monospace;
+            width: 300px;
+            text-align: center;
+        }
+        
+        .admin-login button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #00D9FF, #B24BF3);
+            border: none;
+            border-radius: 6px;
+            color: #0a0a15;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .admin-login button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(0, 217, 255, 0.4);
+        }
+        
+        #adminConsoleArea {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            padding: 20px;
+            gap: 10px;
+            overflow: hidden;
+        }
+        
+        .admin-output {
+            flex: 1;
+            background: #000;
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            border-radius: 6px;
+            padding: 15px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        
+        .terminal-line {
+            color: #00FF00;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin: 2px 0;
+        }
+        
+        .admin-controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .admin-controls button {
+            padding: 8px 12px;
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 6px;
+            color: #00D9FF;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+        
+        .admin-controls button:hover:not(:disabled) {
+            background: rgba(0, 217, 255, 0.2);
+            box-shadow: 0 0 15px rgba(0, 217, 255, 0.3);
+        }
+        
+        .admin-controls button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .admin-controls button.danger {
+            background: rgba(255, 68, 68, 0.1);
+            border-color: rgba(255, 68, 68, 0.3);
+            color: #FF4444;
+        }
+        
+        .admin-controls button.success {
+            background: rgba(0, 255, 0, 0.1);
+            border-color: rgba(0, 255, 0, 0.3);
+            color: #00FF00;
+        }
+        
+        #adminInput {
+            padding: 12px;
+            background: rgba(0, 217, 255, 0.05);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 6px;
+            color: #00D9FF;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 768px) {
+            .anime-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+                gap: 15px;
+            }
+            
+            .admin-controls button {
+                padding: 6px 10px;
+                font-size: 10px;
+            }
+            
+            .admin-modal-content {
+                width: 95%;
+                height: 80%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <div class="logo">🎬 AnimeStream</div>
+            <div class="search-box">
+                <input type="text" class="search-input" placeholder="Search anime... (e.g., Death Note, Naruto)" id="searchInput">
+            </div>
+        </div>
+    </div>
+    
+    <div class="categories">
+        <button class="category-btn active" data-category="POPULAR">🔥 Popular</button>
+        <button class="category-btn" data-category="TRENDING">📈 Trending</button>
+        <button class="category-btn" data-category="NEW">✨ New</button>
+        <button class="category-btn" data-category="TOP_RATED">⭐ Top Rated</button>
+    </div>
+    
+    <div class="container">
+        <div class="section-title">
+            <span id="currentCategory">Popular Anime</span>
+        </div>
+        <div id="animeGrid" class="anime-grid">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <div>Loading anime...</div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="adminModal" class="admin-modal">
+        <div class="admin-modal-content">
+            <div class="admin-header">
+                <h2>🖥️ Admin Terminal - Anime Updater</h2>
+                <button class="admin-close" onclick="closeAdminModal()">&times;</button>
+            </div>
+            
+            <div id="adminLoginForm" class="admin-login" style="display: flex;">
+                <input type="password" id="adminPassword" placeholder="Enter admin password..." onkeypress="if(event.key==='Enter') handleAdminLogin()">
+                <button onclick="handleAdminLogin()">Login to Terminal</button>
+            </div>
+            
+            <div id="adminConsoleArea" style="display: none; flex-direction: column; height: 100%;">
+                <div id="adminOutput" class="admin-output">
+                    <div class="terminal-line">[System] Terminal ready. Waiting for commands...</div>
+                </div>
+                <div class="admin-controls">
+                    <button id="startBtn" onclick="startScript()" class="success">▶ Start Updater</button>
+                    <button id="stopBtn" onclick="stopScript()" disabled class="danger">⏹ Stop</button>
+                    <button onclick="sendQuickCommand('1')">📺 Update All</button>
+                    <button onclick="sendQuickCommand('2')">🆕 Update Recent</button>
+                    <button onclick="sendQuickCommand('5')">📊 Show Stats</button>
+                    <button onclick="clearTerminal()">🗑️ Clear</button>
+                </div>
+                <input type="text" id="adminInput" placeholder="Enter command (1-6) or type 'exit' to stop..." onkeypress="if(event.key==='Enter') { sendAdminCommand(this.value); this.value=''; }">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentCategory = 'POPULAR';
+        let pollInterval = null;
+        let scriptRunning = false;
+        let lastKnownStatus = false;
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAnime(currentCategory);
+            
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentCategory = btn.dataset.category;
+                    document.getElementById('currentCategory').innerText = btn.innerText;
+                    loadAnime(currentCategory);
+                });
+            });
+            
+            const searchInput = document.getElementById('searchInput');
+            let searchTimeout;
+            searchInput.addEventListener('input', () => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    const query = searchInput.value.trim();
+                    if (query.length >= 2) {
+                        searchAnime(query);
+                    } else if (query.length === 0) {
+                        loadAnime(currentCategory);
+                    }
+                }, 300);
+            });
+        });
+        
+        async function loadAnime(category) {
+            const grid = document.getElementById('animeGrid');
+            grid.innerHTML = '<div class="loading"><div class="loading-spinner"></div><div>Loading anime...</div></div>';
+            
+            try {
+                const response = await fetch(`/api/categories/${category}?per_page=50`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log(`[${category}] Received:`, data.length || Array.isArray(data) ? data.length : 'not-an-array', 'items');
+                
+                if (data && data.length > 0) {
+                    displayAnime(data);
+                } else {
+                    grid.innerHTML = '<div class="no-results">No anime found</div>';
+                }
+            } catch (error) {
+                console.error('Error loading anime:', error);
+                grid.innerHTML = `<div class="error">❌ Failed to load anime. Please refresh the page.</div>`;
+            }
+        }
+        
+        async function searchAnime(query) {
+            const grid = document.getElementById('animeGrid');
+            grid.innerHTML = '<div class="loading"><div class="loading-spinner"></div><div>Searching...</div></div>';
+            
+            try {
+                const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.length > 0) {
+                    displayAnime(data);
+                } else {
+                    grid.innerHTML = '<div class="no-results">No results found for "' + escapeHtml(query) + '"</div>';
+                }
+            } catch (error) {
+                console.error('Error searching:', error);
+                grid.innerHTML = '<div class="error">❌ Error searching. Please try again.</div>';
+            }
+        }
+        
+        function displayAnime(animeList) {
+    const grid = document.getElementById('animeGrid');
+    grid.innerHTML = '';
+    
+    animeList.forEach((anime, index) => {
+        const card = document.createElement('a');
+        card.className = 'anime-card';
+        card.href = `/anime/${anime.local_id || anime.id}`;
+        
+        let coverImage = null;
+        if (anime.cover_image) {
+            coverImage = anime.cover_image;
+        } else if (anime.coverImage) {
+            if (typeof anime.coverImage === 'string') {
+                coverImage = anime.coverImage;
+            } else if (anime.coverImage.large) {
+                coverImage = anime.coverImage.large;
+            }
+        }
+        
+        if (!coverImage) {
+            coverImage = 'https://via.placeholder.com/300x450/1a1a2e/ffffff?text=No+Image';
+        }
+        
+        const title = anime.title?.romaji || anime.title?.english || anime.title?.native || anime.title || 'Unknown';
+        const episodeCount = anime.local_episode_count || anime.episodes || 0;
+        const score = anime.averageScore ? (anime.averageScore / 10).toFixed(1) : null;
+        
+        card.innerHTML = `
+            <div class="anime-cover">
+                <img src="/api/anime/${anime.local_id || anime.id}/image" alt="${escapeHtml(title)}" loading="eager" decoding="async">
+                <div class="episode-badge">${episodeCount} eps</div>
+            </div>
+            <div class="anime-info">
+                <div class="anime-title">${escapeHtml(title)}</div>
+                <div class="anime-meta">
+                    ${score ? `<span class="score">⭐ ${score}</span>` : '<span></span>'}
+                    <span>📺 ${episodeCount}</span>
+                </div>
+            </div>
+        `;
+        
+        grid.appendChild(card);
+    });
+}
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Admin Terminal Functions
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '*' || (e.ctrlKey && e.key === '`')) {
+                e.preventDefault();
+                document.getElementById('adminModal').style.display = 'flex';
+            }
+        });
+        
+        function handleAdminLogin() {
+            const password = document.getElementById('adminPassword').value;
+            if (password === 'sarvesh8456') {
+                document.getElementById('adminLoginForm').style.display = 'none';
+                document.getElementById('adminConsoleArea').style.display = 'flex';
+                loadAdminConsole();
+                checkScriptStatus();
+            } else {
+                alert('Wrong password!');
+                document.getElementById('adminPassword').value = '';
+            }
+        }
+        
+        async function checkScriptStatus() {
+            try {
+                const response = await fetch('/api/admin/script-status');
+                const data = await response.json();
+                
+                if (data.running !== lastKnownStatus) {
+                    lastKnownStatus = data.running;
+                    scriptRunning = data.running;
+                    
+                    if (scriptRunning) {
+                        document.getElementById('startBtn').disabled = true;
+                        document.getElementById('stopBtn').disabled = false;
+                        if (!window.statusMessageShown) {
+                            addTerminalLine('[SYSTEM] Script is already running', '#00FF00');
+                            window.statusMessageShown = true;
+                            startPolling();
+                        }
+                    } else {
+                        document.getElementById('startBtn').disabled = false;
+                        document.getElementById('stopBtn').disabled = true;
+                        if (pollInterval) {
+                            clearInterval(pollInterval);
+                            pollInterval = null;
+                        }
+                        addTerminalLine('[SYSTEM] Script not running. Click "Start Updater" to begin.', '#FFA500');
+                    }
+                }
+            } catch (err) {
+                console.error('Status check error:', err);
+            }
+        }
+        
+        function addTerminalLine(text, color = '#00FF00') {
+            const output = document.getElementById('adminOutput');
+            const escapedText = text.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+            output.innerHTML += `<div class="terminal-line" style="color: ${color};">${escapedText}</div>`;
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function loadAdminConsole() {
+            const output = document.getElementById('adminOutput');
+            if (output) {
+                output.innerHTML = '';
+            }
+            
+            scriptRunning = false;
+            
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+            
+            startPolling();
+            addRefreshButton();
+            setTimeout(forceRefreshTerminal, 1000);
+            
+            setTimeout(() => {
+                fetch('/api/admin/script-status')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.running) {
+                            scriptRunning = true;
+                            const startBtn = document.getElementById('startBtn');
+                            const stopBtn = document.getElementById('stopBtn');
+                            if (startBtn) startBtn.disabled = true;
+                            if (stopBtn) stopBtn.disabled = false;
+                        }
+                    })
+                    .catch(err => console.error('Status check error:', err));
+            }, 500);
+        }
+        
+        function startScript() {
+            if (scriptRunning) {
+                addTerminalLine('[SYSTEM] Script already running!', '#FFA500');
+                return;
+            }
+            
+            addTerminalLine('[SYSTEM] Starting updater script...', '#00D9FF');
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            
+            fetch('/api/admin/start-script', {method: 'POST'})
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        scriptRunning = true;
+                        addTerminalLine('[SYSTEM] ✓ Script started successfully!', '#00FF00');
+                        addTerminalLine('[SYSTEM] Waiting for commands...', '#00FF00');
+                        startPolling();
+                    } else {
+                        if (data.error && data.error.includes('already running')) {
+                            addTerminalLine('[SYSTEM] Script is already running!', '#FFA500');
+                            scriptRunning = true;
+                            document.getElementById('startBtn').disabled = true;
+                            document.getElementById('stopBtn').disabled = false;
+                            startPolling();
+                        } else {
+                            addTerminalLine('[SYSTEM] ✗ Error: ' + (data.error || 'Unknown error'), '#FF4444');
+                            document.getElementById('startBtn').disabled = false;
+                            document.getElementById('stopBtn').disabled = true;
+                            scriptRunning = false;
+                        }
+                    }
+                })
+                .catch(err => {
+                    addTerminalLine('[SYSTEM] ✗ Failed to start: ' + err.message, '#FF4444');
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                    scriptRunning = false;
+                });
+        }
+        
+        function stopScript() {
+            if (!scriptRunning) {
+                addTerminalLine('[SYSTEM] No script running!', '#FFA500');
+                return;
+            }
+            
+            addTerminalLine('[SYSTEM] Stopping script...', '#FFA500');
+            
+            fetch('/api/admin/stop-script', {method: 'POST'})
+                .then(r => r.json())
+                .then(data => {
+                    scriptRunning = false;
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                    addTerminalLine('[SYSTEM] ✓ Script stopped', '#00FF00');
+                    if (pollInterval) {
+                        clearInterval(pollInterval);
+                        pollInterval = null;
+                    }
+                })
+                .catch(err => {
+                    addTerminalLine('[SYSTEM] ✗ Error stopping: ' + err.message, '#FF4444');
+                });
+        }
+        
+        function sendAdminCommand(cmd) {
+            if (!cmd || cmd.trim() === '') return;
+            cmd = cmd.trim();
+            
+            if (cmd.toLowerCase() === 'exit') {
+                stopScript();
+                addTerminalLine('[SYSTEM] Terminal session ending...', '#B24BF3');
+                return;
+            }
+            
+            if (!/^[0-9]+$/.test(cmd)) {
+                addTerminalLine('[SYSTEM] Invalid command. Please enter a number between 1 and 6, or "exit".', '#FF4444');
+                return;
+            }
+            
+            const numericCmd = Number(cmd);
+            if (numericCmd < 1 || numericCmd > 6) {
+                addTerminalLine('[SYSTEM] Command out of range. Please enter a number between 1 and 6.', '#FF4444');
+                return;
+            }
+            
+            if (!scriptRunning) {
+                addTerminalLine('[SYSTEM] Script not running! Click "Start Updater" first.', '#FFA500');
+                return;
+            }
+            
+            addTerminalLine(`>>> ${cmd}`, '#00D9FF');
+            
+            fetch('/api/admin/command', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({command: cmd})
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) {
+                    addTerminalLine(`✗ ${data.error || 'Command failed'}`, '#FF4444');
+                } else {
+                    addTerminalLine(`✓ Command sent successfully`, '#00FF00');
+                }
+            })
+            .catch(err => {
+                addTerminalLine(`✗ Send error: ${err.message}`, '#FF4444');
+            });
+        }
+        
+        function sendQuickCommand(command) {
+            if (!scriptRunning) {
+                addTerminalLine('[SYSTEM] Script not running! Click "Start Updater" first.', '#FFA500');
+                return;
+            }
+            addTerminalLine(`[SYSTEM] Sending quick command: ${command}`, '#00D9FF');
+            sendAdminCommand(command);
+        }
+        
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/api/admin/raw-buffer');
+                    const data = await response.json();
+                    
+                    if (data.buffer && data.buffer.length > 0) {
+                        const outputDiv = document.getElementById('adminOutput');
+                        if (outputDiv) {
+                            outputDiv.innerHTML = '';
+                            const lines = data.buffer.split('\n');
+                            
+                            lines.forEach(line => {
+                                const div = document.createElement('div');
+                                div.className = 'terminal-line';
+                                
+                                let color = '#00FF00';
+                                if (line.includes('ERROR') || line.includes('✗') || line.includes('failed')) {
+                                    color = '#FF4444';
+                                } else if (line.includes('✓') || line.includes('success') || line.includes('✅')) {
+                                    color = '#00FF00';
+                                } else if (line.includes('WARNING') || line.includes('⚠')) {
+                                    color = '#FFA500';
+                                } else if (line.includes('>>>') || line.includes('EXEC')) {
+                                    color = '#00D9FF';
+                                } else if (line.includes('DATABASE STATS') || line.includes('===')) {
+                                    color = '#00D9FF';
+                                } else if (line.includes('Total anime:') || line.includes('Total episodes:')) {
+                                    color = '#00FF00';
+                                }
+                                
+                                div.style.color = color;
+                                div.style.fontFamily = 'monospace';
+                                div.style.fontSize = '12px';
+                                div.style.whiteSpace = 'pre-wrap';
+                                div.textContent = line;
+                                outputDiv.appendChild(div);
+                            });
+                            
+                            outputDiv.scrollTop = outputDiv.scrollHeight;
+                        }
+                    }
+                } catch (err) {
+                    console.error('Refresh error:', err);
+                }
+            }, 2000);
+        }
+        
+        async function forceRefreshTerminal() {
+            try {
+                const response = await fetch('/api/admin/raw-buffer');
+                const data = await response.json();
+                
+                const outputDiv = document.getElementById('adminOutput');
+                if (outputDiv && data.buffer) {
+                    outputDiv.innerHTML = '';
+                    const lines = data.buffer.split('\n');
+                    
+                    lines.forEach(line => {
+                        const div = document.createElement('div');
+                        div.className = 'terminal-line';
+                        
+                        let color = '#00FF00';
+                        if (line.includes('ERROR') || line.includes('✗')) color = '#FF4444';
+                        else if (line.includes('✓') || line.includes('success')) color = '#00FF00';
+                        else if (line.includes('>>>')) color = '#00D9FF';
+                        else if (line.includes('DATABASE STATS') || line.includes('===')) color = '#00D9FF';
+                        else if (line.includes('Total anime:')) color = '#00FF00';
+                        
+                        div.style.color = color;
+                        div.style.fontFamily = 'monospace';
+                        div.style.fontSize = '12px';
+                        div.style.whiteSpace = 'pre-wrap';
+                        div.textContent = line;
+                        outputDiv.appendChild(div);
+                    });
+                    
+                    outputDiv.scrollTop = outputDiv.scrollHeight;
+                }
+            } catch (err) {
+                console.error('Refresh error:', err);
+            }
+        }
+        
+        function addRefreshButton() {
+            const controls = document.querySelector('.admin-controls');
+            if (controls && !document.getElementById('refreshBtn')) {
+                const refreshBtn = document.createElement('button');
+                refreshBtn.id = 'refreshBtn';
+                refreshBtn.innerHTML = '🔄 Refresh';
+                refreshBtn.onclick = forceRefreshTerminal;
+                refreshBtn.style.background = 'rgba(0, 217, 255, 0.1)';
+                refreshBtn.style.border = '1px solid rgba(0, 217, 255, 0.3)';
+                refreshBtn.style.color = '#00D9FF';
+                controls.appendChild(refreshBtn);
+            }
+        }
+        
+        function clearTerminal() {
+            const output = document.getElementById('adminOutput');
+            if (output) {
+                output.innerHTML = '<div class="terminal-line">[System] Terminal cleared.</div>';
+            }
+        }
+        
+        function closeAdminModal() {
+            document.getElementById('adminModal').style.display = 'none';
+            if (pollInterval) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+            }
+        }
+    </script>
+</body>
+</html>
